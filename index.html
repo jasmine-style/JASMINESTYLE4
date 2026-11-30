@@ -286,6 +286,7 @@ table.sg th{background:#fff0f5}
 
 /* ===== تحويل يدوي: أورنج / إتصالات / إنستا باي ===== */
 .pill.rej{background:#fde4e4;color:#b02a2a}
+.okck.wait{background:#fff4dc;border-color:#f0b84a}.okck.wait svg{stroke:#c98a10}
 .trcard{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;text-align:right}
 .trh{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px;margin-bottom:6px}
 .trh .lg{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:800;flex:none}
@@ -437,7 +438,11 @@ table.sg th{background:#fff0f5}
  <div class="tabs" id="tabs">
   <button data-t="dash" onclick="tab('dash')">لوحة التحكم</button>
   <button data-t="visits" onclick="tab('visits')">👥 الزوار</button>
-  <button data-t="orders" onclick="tab('orders')">الطلبات</button>
+  <button data-t="orders" onclick="tab('orders')">كل الطلبات <span id="cnt_orders"></span></button>
+  <button data-t="opend" onclick="tab('opend')">⏳ بانتظار التحويل <span id="cnt_opend"></span></button>
+  <button data-t="opaid" onclick="tab('opaid')">✅ مدفوعة <span id="cnt_opaid"></span></button>
+  <button data-t="oman" onclick="tab('oman')">✍️ مدفوعة يدوي <span id="cnt_oman"></span></button>
+  <button data-t="ocod" onclick="tab('ocod')">💵 دفع عند الاستلام <span id="cnt_ocod"></span></button>
   <button data-t="prods" onclick="tab('prods')">المنتجات</button>
   <button data-t="cats" onclick="tab('cats')">الأقسام</button>
   <button data-t="coupons" onclick="tab('coupons')">الكوبونات</button>
@@ -542,8 +547,9 @@ table.sg th{background:#fff0f5}
     <div class="trrow"><span>حوّلي على الرقم</span><b dir="ltr" id="trNum"></b><button type="button" class="trcp" onclick="copyTxt($('trNum').textContent)">نسخ</button></div>
     <div class="trrow"><span>المبلغ المطلوب</span><b id="trAmt"></b></div>
     <label id="trSL" for="trSender"></label><input id="trSender" type="tel" inputmode="tel" dir="ltr">
+    <label for="trTx">رقم العملية (اختياري — لو حوّلتي بالفعل)</label><input id="trTx" inputmode="numeric" dir="ltr">
    </div>
-   <div class="trnote">1) اضغطي «تأكيد الطلب» الأول.<br>2) بعدها حوّلي المبلغ على الرقم ده وابعتي صورة التحويل على واتساب.<br>3) الطلب بيتأكد بعد ما نراجع التحويل، ولو المبلغ ماوصلش خلال <b id="trHrs">24</b> ساعة هيتم رفض الطلب.</div>
+   <div class="trnote">1) اضغطي «تأكيد الطلب» الأول.<br>2) بعدها حوّلي المبلغ على الرقم ده وابعتي صورة التحويل على واتساب.<br>3) الطلب بيتسجل بعد ما نتأكد إن المبلغ وصل، ولو ماوصلش خلال <b id="trHrs">24</b> ساعة هيتم رفض الطلب.</div>
   </div>
   <div class="sum" id="coSum"></div>
   <div class="err" id="cerr"></div>
@@ -554,9 +560,9 @@ table.sg th{background:#fff0f5}
 <!-- Success -->
 <div class="ov" id="okOv" style="z-index:260">
  <div class="box okbox">
-  <div class="okck"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg></div>
-  <h3 class="okh">تم تأكيد الطلب</h3>
-  <p class="oksub">شكراً لشرائك من Jasmine Style!</p>
+  <div class="okck" id="okCk"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg></div>
+  <h3 class="okh" id="okTitle">تم تأكيد الطلب</h3>
+  <p class="oksub" id="okSub">شكراً لشرائك من Jasmine Style!</p>
   <div class="okcard okid"><span>رقم الطلب:</span><b id="okNo"></b></div>
   <div class="okcard okitems" id="okItemsCard">
    <button type="button" class="okhead" onclick="toggleOkItems()"><span>🛍️ ملخص الطلب (<span id="okCnt">0</span> قطع)</span><span class="okvd" id="okVd">عرض التفاصيل ⌄</span></button>
@@ -746,7 +752,7 @@ let prods=load('prods',[
 let coupons=load('coupons',[]);
 let reviews=[];
 let alog=load('log',[]),trash=load('trash',[]),alerts=[],returns=[],staffEmails=load('staff',[]),cmp=[];
-let orders=load('orders',[]);
+let orders=load('orders',[]),pend=[];
 let settings=load('settings',{wa:'01000000000'});
 let cart=load('cart',[]);
 let favs=load('favs',[]);
@@ -1163,7 +1169,7 @@ const orderLoc=o=>{if(o.loc&&o.loc.lat!=null)return o.loc;const m=String(o.addr|
 function checkout(){
  closeCart();$('cerr').textContent='';curCoupon=null;$('cc').value='';$('cmsg').textContent='';
  $('cg').innerHTML='<option value="">اختاري المحافظة...</option>'+GOVS.map(g=>`<option value="${g}">${g}</option>`).join('');
- document.querySelector('input[name=pm][value=cod]').checked=true;rcpt='';$('vr').value='';$('vprev').innerHTML='';$('trSender').value='';
+ document.querySelector('input[name=pm][value=cod]').checked=true;rcpt='';$('vr').value='';$('vprev').innerHTML='';$('trSender').value='';$('trTx').value='';
  $('vfNum').textContent=settings.vf||'(لم يحدده المتجر بعد)';
  {const ad=load('addr',null);if(ad){$('cn').value=ad.n||'';$('cp').value=ad.p||'';$('cg').value=ad.g||'';$('car').value=ad.ar||'';$('ca').value=ad.a||''}}
  fillAddrs();locReset();
@@ -1174,7 +1180,7 @@ function pmChg(){
  const A=vfAutoOn(),isW=['vodafone','orange','etisalat'].includes(v);
  $('vfbox').style.display=(v==='vf'||isW)?'block':'none';
  $('vfAuto').style.display=isW?'block':'none';$('vfManual').style.display=v==='vf'?'block':'none';
- $('pm2').style.display=A?'none':'';$('pmV').style.display=A?'':'none';['pmO','pmE'].forEach(i=>$(i).style.display='none');Object.keys(TRANSFER).forEach(k=>$(TRANSFER[k].lbl).style.display=trNum(k)?'':'none');$('trbox').style.display=TRANSFER[v]?'block':'none';if(TRANSFER[v])trFill(v);
+ $('pm2').style.display=A?'none':'';$('pmV').style.display=A?'':'none';['pmO','pmE'].forEach(i=>$(i).style.display='none');Object.keys(TRANSFER).forEach(k=>$(TRANSFER[k].lbl).style.display='');$('trbox').style.display=TRANSFER[v]?'block':'none';if(TRANSFER[v])trFill(v);
  vfShow();
  [['pm1','cod'],['pm2','vf'],['pmV','vodafone'],['pmO','orange'],['pmE','etisalat'],['pmTO','orange_t'],['pmTE','etisalat_t'],['pmTI','instapay']].forEach(x=>$(x[0]).classList.toggle('on',v===x[1]));
 }
@@ -1207,7 +1213,7 @@ function waLink(o){
  L.push('الشحن: '+(o.ship||0)+' ج.م','الإجمالي: '+o.total+' ج.م');
  if(o.pay==='vf'&&o.vf&&o.vf.auto)L.push('الدفع: '+({vodafone:'فودافون كاش',orange:'أورنج كاش',etisalat:'إتصالات كاش'}[o.vf.net]||'محفظة')+' (تلقائي)','المحفظة: '+o.vf.wallet);
  else if(o.pay==='vf'&&o.vf)L.push('الدفع: فودافون كاش','محوّل من: '+o.vf.sender,'رقم العملية: '+o.vf.tx,o.vf.url?'صورة التحويل: '+o.vf.url:'(هبعت صورة التحويل في رسالة بعد دي)');
- else if(o.pay==='tr'&&o.tr)L.push('الدفع: '+o.tr.name+' (تحويل)','المحوَّل عليه: '+o.tr.to,'محوّل من: '+o.tr.sender,'(هبعت صورة التحويل في الرسالة الجاية)');
+ else if(o.pay==='tr'&&o.tr)L.push('الدفع: '+o.tr.name+' (تحويل)','المحوَّل عليه: '+o.tr.to,'محوّل من: '+o.tr.sender,...(o.tr.tx?['رقم العملية: '+o.tr.tx]:[]),'(هبعت صورة التحويل في الرسالة الجاية)');
  else L.push('الدفع: عند الاستلام');
  return 'https://wa.me/'+waNum()+'?text='+encodeURIComponent(L.join('\n'));
 }
@@ -1238,7 +1244,7 @@ function fillOk(o){
  $('okTot').innerHTML=`<div class="okr"><span>المنتجات</span><b>${money(o.sub!=null?o.sub:o.total)} ج.م</b></div>`
   +`<div class="okr ${o.ship?'':'free'}"><span>الشحن</span><b>${o.ship?money(o.ship)+' ج.م':'مجاني'}</b></div>`
   +(o.disc?`<div class="okr"><span>الخصم${o.coupon?' ('+esc(o.coupon)+')':''}</span><b>-${money(o.disc)} ج.م</b></div>`:'')
-  +`<div class="okr tt"><span>الإجمالي المدفوع</span><b>${money(o.total)} ج.م</b></div>`;
+  +`<div class="okr tt"><span>${o.hold?'المبلغ المطلوب تحويله':'الإجمالي المدفوع'}</span><b>${money(o.total)} ج.م</b></div>`;
 }
 async function placeOrder(){
  const E=$('cerr'),btn=$('coBtn');
@@ -1264,7 +1270,7 @@ async function placeOrder(){
   if(!to){fail('طريقة الدفع دي غير متاحة حالياً، اختاري طريقة تانية');return}
   const okS=T.wallet?/^(20)?0?1[0125]\d{8}$/.test(sd):(/^(20)?0?1[0125]\d{8}$/.test(sd)||/^[^\s@]+@[^\s@]+$/.test(s));
   if(!okS){fail(T.wallet?'اكتبي رقم المحفظة اللي هتحوّلي منها (مثال: 01012345678)':'اكتبي رقم موبايلك المسجل على إنستا باي أو عنوانك (مثال: name@instapay)');return}
-  tr={method:pm,name:T.name,to,sender:s};
+  tr={method:pm,name:T.name,to,sender:s,tx:$('trTx').value.trim()};
  }
  const bad=cartLines().find(l=>outOf(l.p)||(stockFor(l.p,l.i.size)!=null&&l.i.q>stockFor(l.p,l.i.size)));
  if(bad){fail('للأسف "'+bad.p.name+'" الكمية المتاحة منه غير كافية');return}
@@ -1279,7 +1285,7 @@ async function placeOrder(){
   const items=cartLines().map(l=>({pid:l.p.id,name:l.p.name,price:l.p.price,q:l.i.q,color:l.i.color||'',size:l.i.size||''}));
   const t=totals();
   let no;do{no=String(Math.floor(100000+Math.random()*900000))}while(orders.some(x=>String(x.no)===no));
-  const o={id:Date.now(),no,date:new Date().toLocaleString('ar-EG'),name:n,phone:p,gov:g,area:ar,addr:a,items,sub:t.sub,disc:t.disc,coupon:curCoupon?curCoupon.code:'',ship:t.ship||0,total:t.total,status:'جديد',pay,vf,tr,trDue:tr?Date.now()+trHours()*36e5:0,payOk:false,stockDone:false,loc:coLoc||null};
+  const o={id:Date.now(),no,date:new Date().toLocaleString('ar-EG'),name:n,phone:p,gov:g,area:ar,addr:a,items,sub:t.sub,disc:t.disc,coupon:curCoupon?curCoupon.code:'',ship:t.ship||0,total:t.total,status:'جديد',pay,vf,tr,hold:!!tr,trDue:tr?Date.now()+trHours()*36e5:0,payOk:false,stockDone:false,loc:coLoc||null};
   let saved=false;
   if(vf&&!vf.auto&&fbReady()){
    btn.textContent='جاري رفع صورة التحويل...';
@@ -1288,13 +1294,13 @@ async function placeOrder(){
   }
   if(fbReady()){
    try{await withTimeout(fbPut(o),10000);saved=true}catch(e){console.warn('order save',e);if(o.loc){const o2={...o,addr:o.addr+'\n📍 '+mapUrl(o.loc)};delete o2.loc;try{await withTimeout(fbPut(o2),10000);saved=true;o.addr=o2.addr;delete o.loc}catch(e2){console.warn('order save 2',e2)}}}
-   if(saved&&curCoupon){try{const x=await withTimeout(fbInit(),5000);await withTimeout(x.F.updateDoc(x.F.doc(x.db,'coupons',curCoupon.code),{used:x.F.increment(1)}),5000)}catch(e){}}
+   if(saved&&curCoupon&&!o.hold){try{const x=await withTimeout(fbInit(),5000);await withTimeout(x.F.updateDoc(x.F.doc(x.db,'coupons',curCoupon.code),{used:x.F.increment(1)}),5000)}catch(e){}}
   }
-  orders.unshift(o);save('orders',orders);save('last',{no,phone:p});save('addr',{n,p,g,ar,a});save('watch',{no,phone:p,st:'جديد'});
+  orders.unshift(o);save('orders',orders);save('last',{no,phone:p});save('addr',{n,p,g,ar,a});save('watch',{no,phone:p,st:tr?'hold':'جديد'});
   {const L=load('addrs',[]).filter(x=>!(x.g===g&&x.ar===ar&&x.a===a&&x.p===p));L.unshift({n,p,g,ar,a});save('addrs',L.slice(0,5))}cart=[];save('cart',cart);updCart();
   $('coOv').classList.remove('show');
-  ['cn','cp','ca','car','vs','vt','cc','trSender'].forEach(i=>$(i).value='');$('cg').value='';rcpt='';curCoupon=null;locReset();
-  $('okNo').textContent='#ORD-'+no;$('okWa').href=waLink(o);fillOk(o);fillTr(o);
+  ['cn','cp','ca','car','vs','vt','cc','trSender','trTx'].forEach(i=>$(i).value='');$('cg').value='';rcpt='';curCoupon=null;locReset();
+  $('okNo').textContent='#ORD-'+no;$('okWa').href=waLink(o);fillOk(o);fillTr(o);okHold(o);
   lastRc=vf?vf.img:'';lastNo=no;
   {const A=!!(vf&&vf.auto);$('okVfBox').style.display=A?'block':'none';$('okVfBtn').style.display='none';$('okVfMsg').textContent='';window._vfDoc=oid(no,p);
    if(A){if(saved)vfStart(window._vfDoc,vf.wallet,o.total,vf.net,vf.method);else vfMsg('الطلب ماتسجلش على السيرفر فالدفع التلقائي مش هيشتغل. ابعتي الطلب على واتساب.')}}
@@ -1322,7 +1328,7 @@ function trAmtUpd(t){const k=document.querySelector('input[name=pm]:checked');if
 function trFill(k){
  const T=TRANSFER[k];
  $('trLg').textContent=T.lg;$('trLg').style.background=T.bg;$('trName').textContent=T.name;
- $('trNum').textContent=trNum(k);$('trSL').textContent=T.sender;$('trHrs').textContent=trHours();
+ $('trNum').textContent=trNum(k)||'(لم يحدده المتجر بعد)';$('trSL').textContent=T.sender;$('trHrs').textContent=trHours();
  const s=$('trSender');s.placeholder=T.wallet?'01xxxxxxxxx':'01xxxxxxxxx أو name@instapay';
  if(!s.value.trim())s.value=$('cp').value.trim();
  trAmtUpd(totals());
@@ -1349,7 +1355,7 @@ function trCell(o){
  else if(o.payOk)st='<span class="pill ok">✅ تم استلام المبلغ</span>';
  else{const late=o.trDue&&o.trDue<Date.now();st='<span class="pill wait">بانتظار التحويل</span>'+(late?' <span class="pill rej">انتهت المهلة</span>':'')}
  const btns=o.payRej?'':(o.payOk?`<button class="btn sm line" onclick="togglePay(${o.id})">إلغاء التأكيد</button>`:`<button class="btn sm" onclick="togglePay(${o.id})">✅ وصل المبلغ</button><button class="btn sm red" onclick="rejectPay(${o.id})">❌ لم يصل</button>`);
- return `${esc(t.name)} (تحويل)<br><small>إلى: ${esc(t.to)}<br>من: ${esc(t.sender)}</small><br>${st}<div class="row" style="margin-top:4px">${btns}</div>`;
+ return `${esc(t.name)} (تحويل)<br><small>إلى: ${esc(t.to)}<br>من: ${esc(t.sender)}${t.tx?'<br>عملية: '+esc(t.tx):''}</small><br>${st}<div class="row" style="margin-top:4px">${btns}</div>`;
 }
 function rejectPay(id){
  ask('رفض الطلب لأن المبلغ لم يصل؟ الطلب هيتحول لمرفوض والمخزون هيرجع.',async()=>{
@@ -1359,6 +1365,65 @@ function rejectPay(id){
   if(fbReady()&&cloudAdmin())fbUpd(o,{payRej:true,payOk:false}).catch(()=>toast('تعذر التحديث على السيرفر'));
   logAct('order','رفض طلب #'+o.no+' — لم يصل المبلغ');
   await ordSt(id,'ملغي');
+ });
+}
+
+/* ============ حجز طلبات التحويل لحد تأكيد الدفع + أقسام الإدارة ============ */
+const ORD_TABS=['orders','opend','opaid','oman','ocod'];
+const TT={paid:'✅ الطلبات المدفوعة (إلكتروني تلقائي)',manual:'✍️ الطلبات المدفوعة يدوي (تحويل)',cod:'💵 طلبات الدفع عند الاستلام'};
+const payKind=o=>(o.pay==='tr'||(o.pay==='vf'&&o.vf&&!o.vf.auto))?'manual':(o.pay==='vf'&&o.vf&&o.vf.auto)?(o.payOk?'paid':'autoPend'):'cod';
+function updTabCounts(){
+ const c={orders:orders.length,opend:pend.length,opaid:orders.filter(o=>payKind(o)==='paid').length,oman:orders.filter(o=>payKind(o)==='manual').length,ocod:orders.filter(o=>payKind(o)==='cod').length};
+ Object.keys(c).forEach(k=>{const e=$('cnt_'+k);if(e)e.textContent=c[k]?'('+c[k]+')':''});
+}
+function okHold(o){
+ const H=!!o.hold;
+ $('okTitle').textContent=H?'طلبك بانتظار تأكيد التحويل':'تم تأكيد الطلب';
+ $('okSub').textContent=H?'هيتسجّل طلبك أول ما نتأكد إن المبلغ وصل':'شكراً لشرائك من Jasmine Style!';
+ $('okCk').classList.toggle('wait',H);
+ $('okWa').textContent=H?'📲 ابعتي صورة التحويل على واتساب':'📲 أرسلي الطلب على واتساب عشان نأكده';
+}
+function holdTrack(o){
+ const exp=o.trDue&&o.trDue<Date.now();
+ const head='<div style="margin-top:14px;font-weight:700">طلب #'+esc(o.no)+' — '+money(o.total)+' ج.م</div>';
+ if(o.payRej||exp)return head+'<div class="err" style="font-size:16px;margin-top:10px">❌ تم رفض الطلب لأن المبلغ لم يصل</div><div class="row" style="margin-top:12px"><button class="btn sm line" onclick="reorder()">🔁 إعادة الطلب</button></div>';
+ return head+'<div class="tl"><div class="done"><b>✓</b>تم استلام طلبك</div><div><b>2</b>مراجعة التحويل</div><div><b>3</b>تسجيل الطلب وتجهيزه</div></div><div style="margin-top:8px;font-size:14px">طريقة الدفع: '+trPayTrack(o)+'</div>';
+}
+function pendTab(){
+ const intro='<h3 style="margin-bottom:6px">⏳ بانتظار التحويل</h3><p style="font-size:13px;color:var(--muted);margin-bottom:10px">طلبات التحويل اليدوي اللي لسه ما اتأكدش دفعها. مش بتتحسب في الطلبات ولا المبيعات ولا المخزون. أول ما تضغطي «وصل المبلغ» الطلب بيتسجل وبينتقل لوحده لقسم «مدفوعة يدوي».</p>';
+ const L=[...pend].sort((a,b)=>(b.id||0)-(a.id||0));
+ if(!L.length)return intro+'<div class="empty">مفيش طلبات بانتظار التحويل ✅</div>';
+ const rows=L.map(o=>{
+  const exp=o.trDue&&o.trDue<Date.now(),rej=o.payRej,t=o.tr||{};
+  const st=rej?'<span class="pill rej">❌ مرفوض</span>':exp?'<span class="pill rej">انتهت المهلة</span>':'<span class="pill wait">⏳ بانتظار التحويل</span>';
+  const items=(o.items||[]).map(i=>esc(i.name)+(i.color||i.size?' ('+[i.color,i.size].filter(Boolean).map(esc).join('، ')+')':'')+' ×'+i.q).join('<br>');
+  const btns=(rej?'':'<button class="btn sm" onclick="confirmPay('+o.id+')">✅ وصل المبلغ</button><button class="btn sm red" onclick="rejectHold('+o.id+')">❌ لم يصل</button>')+'<button class="btn sm dark" onclick="delHold('+o.id+')">🗑️ حذف</button>';
+  return '<tr><td>#'+esc(o.no)+'<br><small>'+esc(o.date)+'</small></td><td><b>'+esc(o.name)+'</b><br>'+esc(o.phone)+'<br><small>'+esc(o.gov||'')+(o.area?' - '+esc(o.area):'')+'</small></td><td>'+items+'</td><td><b>'+money(o.total)+'</b></td><td>'+esc(t.name||'')+'<br><small>إلى: '+esc(t.to||'')+'<br>من: '+esc(t.sender||'')+(t.tx?'<br>عملية: '+esc(t.tx):'')+(o.trDue?'<br>المهلة: '+new Date(o.trDue).toLocaleString('ar-EG'):'')+'</small></td><td>'+st+'</td><td><div class="row">'+btns+'</div></td></tr>';
+ }).join('');
+ return intro+'<div class="tw"><table class="tbl"><tr><th>رقم</th><th>العميلة</th><th>المنتجات</th><th>المبلغ</th><th>التحويل</th><th>الحالة</th><th></th></tr>'+rows+'</table></div>';
+}
+async function confirmPay(id){
+ const o=pend.find(x=>x.id===id);if(!o)return;
+ if(!cloudAdmin()){toast('سجّلي دخول بالإيميل الأول');return}
+ try{await fbUpd(o,{hold:false,payOk:true,payRej:false})}catch(e){toast('تعذر التحديث على السيرفر');return}
+ o.hold=false;o.payOk=true;o.payRej=false;
+ pend=pend.filter(x=>x.id!==id);orders.unshift(o);orders.sort((a,b)=>(b.id||0)-(a.id||0));
+ if(o.coupon){try{const x=await fbInit();await x.F.updateDoc(x.F.doc(x.db,'coupons',o.coupon),{used:x.F.increment(1)})}catch(e){}}
+ logAct('order','تأكيد دفع طلب #'+o.no+' ← اتسجل في الطلبات المدفوعة يدوي');
+ toast('تم تأكيد الدفع ✓ الطلب اتسجل وانتقل لقسم مدفوعة يدوي');tab(curOrdTab);
+}
+function rejectHold(id){
+ const o=pend.find(x=>x.id===id);if(!o)return;
+ ask('رفض الطلب #'+o.no+' لأن المبلغ لم يصل؟ مش هيتسجل كطلب، والعميلة هتشوف "تم رفض الطلب".',async()=>{
+  try{await fbUpd(o,{payRej:true})}catch(e){toast('تعذر التحديث على السيرفر');return}
+  o.payRej=true;logAct('order','رفض طلب #'+o.no+' — لم يصل المبلغ (ما اتسجلش)');toast('تم الرفض');tab(curOrdTab);
+ });
+}
+function delHold(id){
+ const o=pend.find(x=>x.id===id);if(!o)return;
+ ask('حذف الطلب #'+o.no+' نهائياً؟',async()=>{
+  try{await fbDel(o)}catch(e){toast('تعذر الحذف من السيرفر');return}
+  pend=pend.filter(x=>x.id!==id);tab(curOrdTab);toast('تم الحذف');
  });
 }
 
@@ -1428,6 +1493,7 @@ async function doTrack(){
  if(fbReady()&&n&&p){try{const r=await fbGet(n,p);if(r)o=r}catch(e){}}
  if(!o){$('tres').innerHTML='';$('terr').textContent='مفيش طلب بالبيانات دي، راجعي رقم الموبايل ورقم الطلب';return}
  $('terr').textContent='';
+ if(o.hold){_trO=o;$('tres').innerHTML=holdTrack(o);return}
  const cur=STEPS.findIndex(s=>s[0]===o.status);
  let h=`<div style="margin-top:14px;font-weight:700">طلب #${esc(o.no)} — ${money(o.total)} ج.م</div>`;
  if(o.status==='ملغي')h+='<div class="err" style="font-size:16px;margin-top:10px">'+(o.payRej?'❌ تم رفض الطلب لأن المبلغ لم يصل':'تم إلغاء هذا الطلب')+'</div>';
@@ -1594,7 +1660,7 @@ async function loadAdminOrders(){
   try{
    const x=await fbInit();
    const s=await x.F.getDocs(x.F.collection(x.db,'orders'));
-   orders=s.docs.map(d=>d.data()).sort((a,b)=>(b.id||0)-(a.id||0));
+   {const all=s.docs.map(d=>d.data()).sort((a,b)=>(b.id||0)-(a.id||0));pend=all.filter(o=>o.hold);orders=all.filter(o=>!o.hold)}
    if(!isStaff()){
     const cs=await x.F.getDocs(x.F.collection(x.db,'coupons'));
     coupons=cs.docs.map(d=>d.data());
@@ -1617,19 +1683,19 @@ async function migrateToCloud(){
 }
 
 /* ============ لوحة الإدارة ============ */
-let _ordTs=0,ordF='all',ordQ='';
-async function ordSearch(v){ordQ=v;await tab('orders');const e=$('oq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}}
+let _ordTs=0,ordF='all',ordQ='',curOrdTab='orders';
+async function ordSearch(v){ordQ=v;await tab(curOrdTab);const e=$('oq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}}
 async function tab(t){
- if(isStaff()&&!['orders','returns'].includes(t))t='orders';
- document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.t===t);b.style.display=isStaff()&&!['orders','returns'].includes(b.dataset.t)?'none':''});
- const P=$('panel');
- if(cloudAdmin()&&['dash','orders','customers','reports','coupons','reviews','returns','alerts','log','stocklog','trash'].includes(t)&&Date.now()-_ordTs>20000){
+ if(isStaff()&&![...ORD_TABS,'returns'].includes(t))t='orders';
+ document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.t===t);b.style.display=isStaff()&&![...ORD_TABS,'returns'].includes(b.dataset.t)?'none':''});
+ const P=$('panel');if(ORD_TABS.includes(t))curOrdTab=t;
+ if(cloudAdmin()&&['dash','orders','opaid','oman','ocod','opend','customers','reports','coupons','reviews','returns','alerts','log','stocklog','trash'].includes(t)&&Date.now()-_ordTs>20000){
   P.innerHTML='<div class="empty">جاري التحميل...</div>';await loadAdminOrders();_ordTs=Date.now();
  }
  if(t==='visits'&&cloudAdmin())await loadVisits();
  const banner=adminMode==='local'?'<div class="warn">⚠️ أنتِ داخلة بالوضع المحلي: التعديلات بتتحفظ على الجهاز ده بس ومش بتتحفظ على السيرفر. للحفظ على السيرفر اخرجي وادخلي بإيميل وكلمة سر Firebase.</div>':'';
- const R={visits:visitsTab,dash,orders:ordersTab,prods:prodsTab,cats:catsTab,coupons:couponsTab,appgift:appGiftTab,reviews:reviewsTab,customers:customersTab,offers:offersTab,reports:reportsTab,set:setTab,returns:returnsTab,alerts:alertsTab,log:logTab,stocklog:stockTab,trash:trashTab};
- P.innerHTML=banner+(R[t]?R[t]():'');
+ const R={visits:visitsTab,dash,orders:()=>ordersTab(),opaid:()=>ordersTab('paid'),oman:()=>ordersTab('manual'),ocod:()=>ordersTab('cod'),opend:pendTab,prods:prodsTab,cats:catsTab,coupons:couponsTab,appgift:appGiftTab,reviews:reviewsTab,customers:customersTab,offers:offersTab,reports:reportsTab,set:setTab,returns:returnsTab,alerts:alertsTab,log:logTab,stocklog:stockTab,trash:trashTab};
+ updTabCounts();P.innerHTML=banner+(R[t]?R[t]():'');
 }
 const okOrders=()=>orders.filter(o=>o.status!=='ملغي');
 const sum=l=>l.reduce((s,o)=>s+(+o.total||0),0);
@@ -1667,12 +1733,12 @@ function payCell(o){
  return `فودافون كاش<br><small>من: ${esc(o.vf.sender)}<br>عملية: ${esc(o.vf.tx)}</small><br><button class="btn sm dark" onclick="viewImg(${o.id})">عرض الصورة</button><br>`+(o.payOk?`<span class="pill ok">تم التأكيد</span> <button class="btn sm" onclick="togglePay(${o.id})">إلغاء</button>`:`<span class="pill wait">بانتظار المراجعة</span> <button class="btn sm" onclick="togglePay(${o.id})">تأكيد</button>`)+rb+rej;
 }
 function viewImg(id){const o=orders.find(x=>x.id===id);if(o&&o.vf){$('bigImg').src=o.vf.img;$('imgOv').classList.add('show')}}
-function ordersTab(){
- const d=orders.filter(o=>o.status==='تم التسليم').length,c=orders.filter(o=>o.status==='ملغي').length;
+function ordersTab(kind){const base=kind?orders.filter(o=>payKind(o)===kind):orders;
+ const d=base.filter(o=>o.status==='تم التسليم').length,c=base.filter(o=>o.status==='ملغي').length;
  const q=ordQ.trim();
- const shown=orders.filter(o=>(ordF==='all'||o.status===ordF)&&(!q||[o.name,o.phone,o.no].some(v=>String(v||'').includes(q))));
- const bar=`<input id="oq" value="${esc(ordQ)}" placeholder="🔍 ابحثي بالاسم أو رقم الموبايل أو رقم الطلب" oninput="ordSearch(this.value)" style="margin-bottom:12px"><div class="stats"><div class="stat"><b>${d}</b>تم تسليمها ✅</div><div class="stat"><b>${orders.length-d-c}</b>لسه ما اتسلمتش ⏳</div><div class="stat"><b>${c}</b>ملغية</div></div><div class="filters" style="justify-content:flex-start">${['all',...STATUSES].map(s=>`<button class="chip ${ordF===s?'on':''}" onclick="ordF='${s}';tab('orders')">${s==='all'?'الكل':s}</button>`).join('')}<button class="chip" onclick="_ordTs=0;tab('orders')">🔄 تحديث</button></div>`;
- if(!orders.length)return bar+'<div class="empty">لا توجد طلبات بعد</div>';
+ const shown=base.filter(o=>(ordF==='all'||o.status===ordF)&&(!q||[o.name,o.phone,o.no].some(v=>String(v||'').includes(q))));
+ const bar=(kind?`<h3 style="margin-bottom:10px">${TT[kind]}</h3>`:'')+`<input id="oq" value="${esc(ordQ)}" placeholder="🔍 ابحثي بالاسم أو رقم الموبايل أو رقم الطلب" oninput="ordSearch(this.value)" style="margin-bottom:12px"><div class="stats"><div class="stat"><b>${d}</b>تم تسليمها ✅</div><div class="stat"><b>${base.length-d-c}</b>لسه ما اتسلمتش ⏳</div><div class="stat"><b>${c}</b>ملغية</div></div><div class="filters" style="justify-content:flex-start">${['all',...STATUSES].map(s=>`<button class="chip ${ordF===s?'on':''}" onclick="ordF='${s}';tab(curOrdTab)">${s==='all'?'الكل':s}</button>`).join('')}<button class="chip" onclick="_ordTs=0;tab(curOrdTab)">🔄 تحديث</button></div>`;
+ if(!base.length)return bar+'<div class="empty">لا توجد طلبات في هذا القسم</div>';
  return bar+`<div class="tw"><table class="tbl"><tr><th>رقم</th><th>العميلة</th><th>العنوان</th><th>المنتجات</th><th>المبلغ</th><th>الدفع</th><th>الحالة</th><th></th></tr>${shown.map(o=>`<tr><td>#${esc(o.no||'')}<br><small>${esc(o.date)}</small></td><td><b>${esc(o.name)}</b><br>${esc(o.phone)}</td><td><b>${esc(o.gov||'')}</b>${o.area?' - '+esc(o.area):''}<br>${esc(String(o.addr||'').replace(/\n?📍 https?:\/\/\S+/,''))}${(()=>{const l=orderLoc(o);return l?`<br><a class="btn sm green" style="margin-top:4px" target="_blank" rel="noopener" href="${mapUrl(l)}">📍 الموقع على الخريطة</a>`:''})()}</td><td>${(o.items||[]).map(i=>esc(i.name)+(i.color||i.size?' ('+[i.color,i.size].filter(Boolean).map(esc).join('، ')+')':'')+' ×'+i.q).join('<br>')}</td><td><small>منتجات: ${money(o.sub!=null?o.sub:o.total)}${o.disc?'<br>خصم '+esc(o.coupon)+': -'+money(o.disc):''}<br>شحن: ${money(o.ship||0)}</small><br><b>${money(o.total)}</b></td><td>${payCell(o)}</td><td><select onchange="ordSt(${o.id},this.value)" style="min-width:115px">${STATUSES.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>${o.cancelReq&&o.status!=='ملغي'?'<br><span class="pill wait">⚠️ طلب إلغاء من العميلة</span>':''}</td><td><div class="row"><button class="btn sm dark" onclick="invOrd(${o.id})">🧾 فاتورة</button><button class="btn sm red" onclick="delOrd(${o.id})">حذف</button></div></td></tr>`).join('')}</table></div>`;
 }
 async function ordSt(id,s){
@@ -1688,10 +1754,10 @@ async function ordSt(id,s){
  }
  if(!cloudAdmin())save('orders',orders);
  if(fbReady()&&cloudAdmin())fbUpd(o,{status:s,stockDone:!!o.stockDone}).catch(()=>toast('تعذر التحديث على السيرفر'));
- logAct('order','طلب #'+o.no+' ← '+s);toast('تم تحديث الحالة ✓');tab('orders');
+ logAct('order','طلب #'+o.no+' ← '+s);toast('تم تحديث الحالة ✓');tab(curOrdTab);
 }
-function togglePay(id){const o=orders.find(x=>x.id===id);o.payOk=!o.payOk;if(!cloudAdmin())save('orders',orders);if(cloudAdmin())fbUpd(o,{payOk:o.payOk}).catch(()=>toast('تعذر التحديث على السيرفر'));tab('orders')}
-function delOrd(id){if(isStaff()){toast('غير مسموح');return}ask('حذف الطلب؟',()=>{const dd=orders.find(o=>o.id===id);if(dd)logAct('order','حذف طلب #'+dd.no);const d=orders.find(o=>o.id===id);if(cloudAdmin()&&d)fbDel(d).catch(()=>toast('تعذر الحذف من السيرفر'));orders=orders.filter(o=>o.id!==id);if(!cloudAdmin())save('orders',orders);tab('orders');toast('تم الحذف')})}
+function togglePay(id){const o=orders.find(x=>x.id===id);o.payOk=!o.payOk;if(!cloudAdmin())save('orders',orders);if(cloudAdmin())fbUpd(o,{payOk:o.payOk}).catch(()=>toast('تعذر التحديث على السيرفر'));tab(curOrdTab)}
+function delOrd(id){if(isStaff()){toast('غير مسموح');return}ask('حذف الطلب؟',()=>{const dd=orders.find(o=>o.id===id);if(dd)logAct('order','حذف طلب #'+dd.no);const d=orders.find(o=>o.id===id);if(cloudAdmin()&&d)fbDel(d).catch(()=>toast('تعذر الحذف من السيرفر'));orders=orders.filter(o=>o.id!==id);if(!cloudAdmin())save('orders',orders);tab(curOrdTab);toast('تم الحذف')})}
 
 function prodsTab(){
  return `<button class="btn" style="margin-bottom:12px" onclick="editProd()">+ إضافة منتج</button><div class="tw"><table class="tbl"><tr><th>صورة</th><th>الاسم</th><th>القسم</th><th>السعر</th><th>المخزون</th><th>مبيعات</th><th></th></tr>${prods.map(p=>`<tr><td>${p.imgs[0]?`<img src="${p.imgs[0]}">`:icon(p.cat)}</td><td>${esc(p.name)}<br><small style="color:var(--muted)">${p.colors.length?p.colors.map(esc).join('، '):''} ${p.sizes.length?'| '+p.sizes.map(z=>esc(z)+(p.sizeStock?'('+p.sizeStock[z]+')':'')).join(' '):''}</small></td><td>${esc(catName(p.cat))}</td><td>${money(p.price)}${p.old>p.price?` <s>${money(p.old)}</s>`:''}</td><td>${p.stock==null?'∞':p.stock}</td><td>${p.sold||0}</td><td><div class="row"><button class="btn sm dark" onclick="editProd(${p.id})">تعديل</button><button class="btn sm red" onclick="delProd(${p.id})">حذف</button></div></td></tr>`).join('')}</table></div>`;
@@ -1835,7 +1901,7 @@ function setTab(){
  <h3>⚙️ الإعدادات العامة</h3>
  <label>رقم واتساب المتجر</label><input id="swa" value="${esc(settings.wa||'')}" inputmode="tel">
  <label>رقم فودافون كاش لاستلام التحويلات</label><input id="svf" value="${esc(settings.vf||'')}" inputmode="tel">
- <div style="border-top:1px dashed var(--line);margin-top:14px;padding-top:4px"><b>💳 أرقام استلام التحويلات الإضافية</b><div style="font-size:12px;color:var(--muted)">كل طريقة بتظهر للعميلة في صفحة الدفع بس لو كتبتي رقمها هنا. سيبي الخانة فاضية لإخفائها.</div></div>
+ <div style="border-top:1px dashed var(--line);margin-top:14px;padding-top:4px"><b>💳 أرقام استلام التحويلات الإضافية</b><div style="font-size:12px;color:var(--muted)">الطرق دي بتظهر للعميلة دايماً في صفحة الدفع. لازم تكتبي رقم كل طريقة هنا، ولو الخانة فاضية العميلة مش هتقدر تكمل بيها.</div></div>
  <label>رقم أورنج كاش</label><input id="sorg" dir="ltr" value="${esc(settings.orangeNum||'')}" inputmode="tel" placeholder="012xxxxxxxx">
  <label>رقم إتصالات كاش</label><input id="setl" dir="ltr" value="${esc(settings.etisalatNum||'')}" inputmode="tel" placeholder="011xxxxxxxx">
  <label>رقم أو عنوان إنستا باي</label><input id="sinp" dir="ltr" value="${esc(settings.instapayNum||'')}" placeholder="01xxxxxxxxx أو name@instapay">
@@ -2038,11 +2104,11 @@ function reqCancel(){
 async function watchOrder(){
  const w=load('watch',null);if(!w||!cloudOK)return;
  try{
-  const o=await fbGet(w.no,w.phone);if(!o||o.status===w.st)return;
-  w.st=o.status;save('watch',w);
-  const m='طلبك #'+w.no+': '+(o.payRej?'مرفوض — لم يصل المبلغ':o.status);toast('📦 '+m);
+  const o=await fbGet(w.no,w.phone);if(!o)return;const k=o.payRej?'rej':(o.hold?(o.trDue&&o.trDue<Date.now()?'rej':'hold'):o.status),prev=w.st;if(k===w.st)return;
+  w.st=k;save('watch',w);
+  const m='طلبك #'+w.no+': '+(k==='rej'?'تم رفضه — لم يصل المبلغ':prev==='hold'?'تم تأكيد الدفع وتسجيل طلبك ✓':o.status);toast('📦 '+m);
   if(load('notif',false)&&'Notification' in window&&Notification.permission==='granted'){try{new Notification('Jasmine Style',{body:m})}catch(e){}}
-  if(['تم التسليم','ملغي'].includes(o.status)){try{localStorage.removeItem('jsw_watch')}catch(e){}}
+  if(k==='rej'||['تم التسليم','ملغي'].includes(o.status)){try{localStorage.removeItem('jsw_watch')}catch(e){}}
  }catch(e){}
 }
 /* استبدال واسترجاع - العميلة */
