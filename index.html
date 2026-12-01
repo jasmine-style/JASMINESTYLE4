@@ -287,6 +287,9 @@ table.sg th{background:#fff0f5}
 /* ===== تحويل يدوي: أورنج / إتصالات / إنستا باي ===== */
 .pill.rej{background:#fde4e4;color:#b02a2a}
 .okck.wait{background:#fff4dc;border-color:#f0b84a}.okck.wait svg{stroke:#c98a10}
+.trupbtn{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--dark);color:#fff;border-radius:12px;padding:13px;font-weight:700;font-size:15px;cursor:pointer;margin:10px 0 0}
+.trupst{font-size:13px;margin-top:6px;text-align:center;color:var(--muted)}
+.trupst img{width:84px;border-radius:8px;display:block;margin:6px auto 0}
 .trcard{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;text-align:right}
 .trh{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px;margin-bottom:6px}
 .trh .lg{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:800;flex:none}
@@ -549,7 +552,7 @@ table.sg th{background:#fff0f5}
     <label id="trSL" for="trSender"></label><input id="trSender" type="tel" inputmode="tel" dir="ltr">
     <label for="trTx">رقم العملية (اختياري — لو حوّلتي بالفعل)</label><input id="trTx" inputmode="numeric" dir="ltr">
    </div>
-   <div class="trnote">1) اضغطي «تأكيد الطلب» الأول.<br>2) بعدها حوّلي المبلغ على الرقم ده وابعتي صورة التحويل على واتساب.<br>3) الطلب بيتسجل بعد ما نتأكد إن المبلغ وصل، ولو ماوصلش خلال <b id="trHrs">24</b> ساعة هيتم رفض الطلب.</div>
+   <div class="trnote">1) اضغطي «تأكيد الطلب» الأول.<br>2) بعدها حوّلي المبلغ على الرقم ده وارفعي صورة التحويل (الزرار بيظهر بعد التأكيد).<br>3) الطلب بيتسجل بعد ما نتأكد إن المبلغ وصل، ولو ماوصلش خلال <b id="trHrs">24</b> ساعة هيتم رفض الطلب.</div>
   </div>
   <div class="sum" id="coSum"></div>
   <div class="err" id="cerr"></div>
@@ -576,7 +579,10 @@ table.sg th{background:#fff0f5}
    <div class="trrow"><span>حوّلي على</span><b dir="ltr" id="okTrNum"></b><button type="button" class="trcp" onclick="copyTxt($('okTrNum').textContent)">نسخ</button></div>
    <div class="trrow"><span>المبلغ</span><b id="okTrAmt"></b><button type="button" class="trcp" onclick="copyTxt($('okTrAmt').textContent.replace(/[^\d.]/g,''))">نسخ</button></div>
    <div class="trrow"><span>حالة الدفع</span><span class="pill wait">⏳ بانتظار التحويل</span></div>
-   <div class="trnote">بعد التحويل ابعتي صورة الإيصال على واتساب من الزر اللي تحت. لو المبلغ ماوصلش خلال <b id="okTrHrs">24</b> ساعة هيتم رفض الطلب.</div>
+   <label class="trupbtn" for="okTrFile">📷 ارفعي صورة التحويل</label>
+   <input type="file" id="okTrFile" accept="image/*" style="display:none" onchange="upRcpt(this.id)">
+   <div id="okTrUpSt" class="trupst"></div>
+   <div class="trnote">بعد ما تحوّلي، ارفعي صورة التحويل بالزرار اللي فوق عشان نأكد طلبك أسرع. لو المبلغ ماوصلش خلال <b id="okTrHrs">24</b> ساعة هيتم رفض الطلب.</div>
   </div>
   <a class="okbtn main" id="okWa" target="_blank" rel="noopener">📲 أرسلي الطلب على واتساب عشان نأكده</a>
   <button class="okbtn" id="okShare" style="display:none" onclick="shareRcpt()">🖼️ أرسلي صورة التحويل على واتساب</button>
@@ -1285,7 +1291,7 @@ async function placeOrder(){
   const items=cartLines().map(l=>({pid:l.p.id,name:l.p.name,price:l.p.price,q:l.i.q,color:l.i.color||'',size:l.i.size||''}));
   const t=totals();
   let no;do{no=String(Math.floor(100000+Math.random()*900000))}while(orders.some(x=>String(x.no)===no));
-  const o={id:Date.now(),no,date:new Date().toLocaleString('ar-EG'),name:n,phone:p,gov:g,area:ar,addr:a,items,sub:t.sub,disc:t.disc,coupon:curCoupon?curCoupon.code:'',ship:t.ship||0,total:t.total,status:'جديد',pay,vf,tr,hold:!!tr,trDue:tr?Date.now()+trHours()*36e5:0,payOk:false,stockDone:false,loc:coLoc||null};
+  const o={id:Date.now(),no,date:new Date().toLocaleString('ar-EG'),name:n,phone:p,gov:g,area:ar,addr:a,items,sub:t.sub,disc:t.disc,coupon:curCoupon?curCoupon.code:'',ship:t.ship||0,total:t.total,status:'جديد',pay,vf,tr,hold:pay!=='cod',trDue:pay!=='cod'?Date.now()+trHours()*36e5:0,payOk:false,stockDone:false,loc:coLoc||null};
   let saved=false;
   if(vf&&!vf.auto&&fbReady()){
    btn.textContent='جاري رفع صورة التحويل...';
@@ -1294,13 +1300,13 @@ async function placeOrder(){
   }
   if(fbReady()){
    try{await withTimeout(fbPut(o),10000);saved=true}catch(e){console.warn('order save',e);if(o.loc){const o2={...o,addr:o.addr+'\n📍 '+mapUrl(o.loc)};delete o2.loc;try{await withTimeout(fbPut(o2),10000);saved=true;o.addr=o2.addr;delete o.loc}catch(e2){console.warn('order save 2',e2)}}}
-   if(saved&&curCoupon&&!o.hold){try{const x=await withTimeout(fbInit(),5000);await withTimeout(x.F.updateDoc(x.F.doc(x.db,'coupons',curCoupon.code),{used:x.F.increment(1)}),5000)}catch(e){}}
+   if(saved&&curCoupon&&!(o.hold&&!(o.vf&&o.vf.auto))){try{const x=await withTimeout(fbInit(),5000);await withTimeout(x.F.updateDoc(x.F.doc(x.db,'coupons',curCoupon.code),{used:x.F.increment(1)}),5000)}catch(e){}}
   }
-  orders.unshift(o);save('orders',orders);save('last',{no,phone:p});save('addr',{n,p,g,ar,a});save('watch',{no,phone:p,st:tr?'hold':'جديد'});
+  orders.unshift(o);save('orders',orders);save('last',{no,phone:p});save('addr',{n,p,g,ar,a});save('watch',{no,phone:p,st:pay==='cod'?'جديد':'hold'});
   {const L=load('addrs',[]).filter(x=>!(x.g===g&&x.ar===ar&&x.a===a&&x.p===p));L.unshift({n,p,g,ar,a});save('addrs',L.slice(0,5))}cart=[];save('cart',cart);updCart();
   $('coOv').classList.remove('show');
   ['cn','cp','ca','car','vs','vt','cc','trSender','trTx'].forEach(i=>$(i).value='');$('cg').value='';rcpt='';curCoupon=null;locReset();
-  $('okNo').textContent='#ORD-'+no;$('okWa').href=waLink(o);fillOk(o);fillTr(o);okHold(o);
+  $('okNo').textContent='#ORD-'+no;$('okWa').href=waLink(o);fillOk(o);fillTr(o);okHold(o,saved);
   lastRc=vf?vf.img:'';lastNo=no;
   {const A=!!(vf&&vf.auto);$('okVfBox').style.display=A?'block':'none';$('okVfBtn').style.display='none';$('okVfMsg').textContent='';window._vfDoc=oid(no,p);
    if(A){if(saved)vfStart(window._vfDoc,vf.wallet,o.total,vf.net,vf.method);else vfMsg('الطلب ماتسجلش على السيرفر فالدفع التلقائي مش هيشتغل. ابعتي الطلب على واتساب.')}}
@@ -1335,19 +1341,19 @@ function trFill(k){
 }
 function fillTr(o){
  const b=$('okTrBox');if(!o.tr){b.style.display='none';return}
- const T=TRANSFER[o.tr.method]||{lg:'؟',bg:'#888'};
+ const T=TRANSFER[o.tr.method]||{lg:'؟',bg:'#888'};window._upO=o;$('okTrUpSt').textContent='';$('okTrFile').value='';
  $('okTrLg').textContent=T.lg;$('okTrLg').style.background=T.bg;$('okTrName').textContent=o.tr.name;
  $('okTrNum').textContent=o.tr.to;$('okTrAmt').textContent=money(o.total)+' ج.م';
  $('okTrHrs').textContent=Math.round((o.trDue-o.id)/36e5)||trHours();
  b.style.display='block';
 }
 function trPayTrack(o){
- const n=esc((o.tr&&o.tr.name)||'تحويل');
+ const n=esc((o.tr&&o.tr.name)||(o.vf&&o.vf.auto?({vodafone:'فودافون كاش',orange:'أورنج كاش',etisalat:'إتصالات كاش'}[o.vf.net]||'محفظة'):'فودافون كاش'));
  if(o.payRej)return n+' — <span class="pill rej">❌ مرفوض: لم يصل المبلغ</span>';
  if(o.payOk)return n+' — <span class="pill ok">تم تأكيد التحويل</span>';
  const late=o.trDue&&o.trDue<Date.now();
  return n+' — <span class="pill wait">في انتظار التحويل</span>'+(late?' <span class="pill rej">انتهت المهلة</span>':'')
-  +(o.tr?'<div class="trnote">حوّلي <b>'+money(o.total)+' ج.م</b> على <b dir="ltr">'+esc(o.tr.to)+'</b> وابعتي صورة التحويل على واتساب. الطلب بيتأكد بعد مراجعة التحويل، ولو المبلغ ماوصلش هيتم رفضه.</div>':'');
+  +(o.tr?'<div class="trnote">حوّلي <b>'+money(o.total)+' ج.م</b> على <b dir="ltr">'+esc(o.tr.to)+'</b> الطلب بيتسجل بعد ما نتأكد إن المبلغ وصل، ولو ماوصلش هيتم رفضه.</div>':'');
 }
 function trCell(o){
  const t=o.tr;let st;
@@ -1355,7 +1361,7 @@ function trCell(o){
  else if(o.payOk)st='<span class="pill ok">✅ تم استلام المبلغ</span>';
  else{const late=o.trDue&&o.trDue<Date.now();st='<span class="pill wait">بانتظار التحويل</span>'+(late?' <span class="pill rej">انتهت المهلة</span>':'')}
  const btns=o.payRej?'':(o.payOk?`<button class="btn sm line" onclick="togglePay(${o.id})">إلغاء التأكيد</button>`:`<button class="btn sm" onclick="togglePay(${o.id})">✅ وصل المبلغ</button><button class="btn sm red" onclick="rejectPay(${o.id})">❌ لم يصل</button>`);
- return `${esc(t.name)} (تحويل)<br><small>إلى: ${esc(t.to)}<br>من: ${esc(t.sender)}${t.tx?'<br>عملية: '+esc(t.tx):''}</small><br>${st}<div class="row" style="margin-top:4px">${btns}</div>`;
+ return `${esc(t.name)} (تحويل)<br><small>إلى: ${esc(t.to)}<br>من: ${esc(t.sender)}${t.tx?'<br>عملية: '+esc(t.tx):''}</small>${o.trImg?`<br><button class="btn sm dark" onclick="viewImg(${o.id})">🖼️ عرض الصورة</button>`:''}<br>${st}<div class="row" style="margin-top:4px">${btns}</div>`;
 }
 function rejectPay(id){
  ask('رفض الطلب لأن المبلغ لم يصل؟ الطلب هيتحول لمرفوض والمخزون هيرجع.',async()=>{
@@ -1371,26 +1377,60 @@ function rejectPay(id){
 /* ============ حجز طلبات التحويل لحد تأكيد الدفع + أقسام الإدارة ============ */
 const ORD_TABS=['orders','opend','opaid','oman','ocod'];
 const TT={paid:'✅ الطلبات المدفوعة (إلكتروني تلقائي)',manual:'✍️ الطلبات المدفوعة يدوي (تحويل)',cod:'💵 طلبات الدفع عند الاستلام'};
+const isHeld=o=>!!o.hold&&!o.payOk;
+function upBlock(o){
+ window._upO=o;let h='';
+ if(o.tr)h+=o.trImg?'<div class="trupst" style="color:#1a7a43">✓ تم رفع صورة التحويل</div>':'<label class="trupbtn" for="trkFile">📷 ارفعي صورة التحويل</label><input type="file" id="trkFile" accept="image/*" style="display:none" onchange="upRcpt(this.id)"><div id="trkUpSt" class="trupst"></div>';
+ if(o.vf&&o.vf.auto)h+='<div class="row" style="margin-top:10px"><button class="btn sm" onclick="vfConfirm(\''+oid(o.no,o.phone)+'\')">🔄 تأكيد الدفع</button></div>';
+ return h;
+}
+function upRcpt(fid){
+ const inp=$(fid),f=inp.files[0],o=window._upO,st=$(fid==='okTrFile'?'okTrUpSt':'trkUpSt');
+ if(!f||!o||!st)return;
+ st.style.color='var(--muted)';st.textContent='جاري رفع الصورة...';
+ compress(f,900,.7,async d=>{
+  try{
+   const x=await withTimeout(fbInit(),8000);
+   let url='';
+   try{const S=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js');const r=S.ref(S.getStorage(x.db.app),'receipts/'+oid(o.no,o.phone)+'.jpg');await withTimeout(S.uploadString(r,d,'data_url'),20000);url=await S.getDownloadURL(r)}catch(e){}
+   await withTimeout(fbUpd(o,{trImg:url||d}),10000);
+   o.trImg=url||d;
+   st.style.color='#1a7a43';st.innerHTML='✓ تم رفع صورة التحويل، هنراجعها ونأكد طلبك<img src="'+d+'">';
+  }catch(e){st.style.color='var(--red)';st.textContent='تعذر رفع الصورة، جربي تاني أو كلمينا على واتساب'}
+  inp.value='';
+ },()=>{st.style.color='var(--red)';st.textContent='الصورة دي مش مدعومة، خدي لقطة شاشة للتحويل وارفعيها';inp.value=''});
+}
+function holdDetail(o){
+ const t=o.tr,v=o.vf;let h='';
+ if(t)h=esc(t.name)+'<br><small>إلى: '+esc(t.to||'')+'<br>من: '+esc(t.sender||'')+(t.tx?'<br>عملية: '+esc(t.tx):'')+'</small>';
+ else if(v&&v.auto)h='فودافون كاش (تلقائي)<br><small>المحفظة: '+esc(v.wallet)+(o.vfStatus?'<br>'+esc(o.vfStatus):'')+(o.vfRef?'<br>مرجع: '+esc(o.vfRef):'')+'</small>';
+ else if(v)h='فودافون كاش (يدوي)<br><small>من: '+esc(v.sender||'')+'<br>عملية: '+esc(v.tx||'')+'</small>';
+ if(o.trImg||(v&&(v.img||v.url)))h+='<br><button class="btn sm dark" onclick="viewImg('+o.id+')">🖼️ عرض الصورة</button>';
+ else if(t)h+='<br><small style="color:var(--red)">لسه ما رفعتش صورة</small>';
+ if(o.trDue)h+='<br><small>المهلة: '+new Date(o.trDue).toLocaleString('ar-EG')+'</small>';
+ return h;
+}
 const payKind=o=>(o.pay==='tr'||(o.pay==='vf'&&o.vf&&!o.vf.auto))?'manual':(o.pay==='vf'&&o.vf&&o.vf.auto)?(o.payOk?'paid':'autoPend'):'cod';
 function updTabCounts(){
  const c={orders:orders.length,opend:pend.length,opaid:orders.filter(o=>payKind(o)==='paid').length,oman:orders.filter(o=>payKind(o)==='manual').length,ocod:orders.filter(o=>payKind(o)==='cod').length};
  Object.keys(c).forEach(k=>{const e=$('cnt_'+k);if(e)e.textContent=c[k]?'('+c[k]+')':''});
 }
-function okHold(o){
+function okHold(o,saved){
  const H=!!o.hold;
- $('okTitle').textContent=H?'طلبك بانتظار تأكيد التحويل':'تم تأكيد الطلب';
+ $('okTitle').textContent=H?'طلبك بانتظار تأكيد الدفع':'تم تأكيد الطلب';
  $('okSub').textContent=H?'هيتسجّل طلبك أول ما نتأكد إن المبلغ وصل':'شكراً لشرائك من Jasmine Style!';
  $('okCk').classList.toggle('wait',H);
- $('okWa').textContent=H?'📲 ابعتي صورة التحويل على واتساب':'📲 أرسلي الطلب على واتساب عشان نأكده';
+ {const l=document.querySelector('#okTot .tt span');if(l)l.textContent=H?'المبلغ المطلوب تحويله':'الإجمالي المدفوع'}
+ $('okWa').style.display=(H&&o.tr&&saved)?'none':'';$('okWa').textContent='📲 أرسلي الطلب على واتساب عشان نأكده';
 }
 function holdTrack(o){
  const exp=o.trDue&&o.trDue<Date.now();
  const head='<div style="margin-top:14px;font-weight:700">طلب #'+esc(o.no)+' — '+money(o.total)+' ج.م</div>';
  if(o.payRej||exp)return head+'<div class="err" style="font-size:16px;margin-top:10px">❌ تم رفض الطلب لأن المبلغ لم يصل</div><div class="row" style="margin-top:12px"><button class="btn sm line" onclick="reorder()">🔁 إعادة الطلب</button></div>';
- return head+'<div class="tl"><div class="done"><b>✓</b>تم استلام طلبك</div><div><b>2</b>مراجعة التحويل</div><div><b>3</b>تسجيل الطلب وتجهيزه</div></div><div style="margin-top:8px;font-size:14px">طريقة الدفع: '+trPayTrack(o)+'</div>';
+ return head+'<div class="tl"><div class="done"><b>✓</b>تم استلام طلبك</div><div><b>2</b>مراجعة التحويل</div><div><b>3</b>تسجيل الطلب وتجهيزه</div></div><div style="margin-top:8px;font-size:14px">طريقة الدفع: '+trPayTrack(o)+'</div>'+upBlock(o);
 }
 function pendTab(){
- const intro='<h3 style="margin-bottom:6px">⏳ بانتظار التحويل</h3><p style="font-size:13px;color:var(--muted);margin-bottom:10px">طلبات التحويل اليدوي اللي لسه ما اتأكدش دفعها. مش بتتحسب في الطلبات ولا المبيعات ولا المخزون. أول ما تضغطي «وصل المبلغ» الطلب بيتسجل وبينتقل لوحده لقسم «مدفوعة يدوي».</p>';
+ const intro='<h3 style="margin-bottom:6px">⏳ بانتظار التحويل</h3><p style="font-size:13px;color:var(--muted);margin-bottom:10px">طلبات فودافون كاش والتحويل اليدوي اللي لسه ما اتأكدش دفعها. مش بتتحسب في الطلبات ولا المبيعات ولا المخزون. التحويل اليدوي بيتسجل أول ما تضغطي «وصل المبلغ» وبينتقل لقسم «مدفوعة يدوي»، وفودافون كاش التلقائي بينتقل لوحده لقسم «مدفوعة» أول ما العميلة تأكد السحب.</p>';
  const L=[...pend].sort((a,b)=>(b.id||0)-(a.id||0));
  if(!L.length)return intro+'<div class="empty">مفيش طلبات بانتظار التحويل ✅</div>';
  const rows=L.map(o=>{
@@ -1398,7 +1438,7 @@ function pendTab(){
   const st=rej?'<span class="pill rej">❌ مرفوض</span>':exp?'<span class="pill rej">انتهت المهلة</span>':'<span class="pill wait">⏳ بانتظار التحويل</span>';
   const items=(o.items||[]).map(i=>esc(i.name)+(i.color||i.size?' ('+[i.color,i.size].filter(Boolean).map(esc).join('، ')+')':'')+' ×'+i.q).join('<br>');
   const btns=(rej?'':'<button class="btn sm" onclick="confirmPay('+o.id+')">✅ وصل المبلغ</button><button class="btn sm red" onclick="rejectHold('+o.id+')">❌ لم يصل</button>')+'<button class="btn sm dark" onclick="delHold('+o.id+')">🗑️ حذف</button>';
-  return '<tr><td>#'+esc(o.no)+'<br><small>'+esc(o.date)+'</small></td><td><b>'+esc(o.name)+'</b><br>'+esc(o.phone)+'<br><small>'+esc(o.gov||'')+(o.area?' - '+esc(o.area):'')+'</small></td><td>'+items+'</td><td><b>'+money(o.total)+'</b></td><td>'+esc(t.name||'')+'<br><small>إلى: '+esc(t.to||'')+'<br>من: '+esc(t.sender||'')+(t.tx?'<br>عملية: '+esc(t.tx):'')+(o.trDue?'<br>المهلة: '+new Date(o.trDue).toLocaleString('ar-EG'):'')+'</small></td><td>'+st+'</td><td><div class="row">'+btns+'</div></td></tr>';
+  return '<tr><td>#'+esc(o.no)+'<br><small>'+esc(o.date)+'</small></td><td><b>'+esc(o.name)+'</b><br>'+esc(o.phone)+'<br><small>'+esc(o.gov||'')+(o.area?' - '+esc(o.area):'')+'</small></td><td>'+items+'</td><td><b>'+money(o.total)+'</b></td><td>'+holdDetail(o)+'</td><td>'+st+'</td><td><div class="row">'+btns+'</div></td></tr>';
  }).join('');
  return intro+'<div class="tw"><table class="tbl"><tr><th>رقم</th><th>العميلة</th><th>المنتجات</th><th>المبلغ</th><th>التحويل</th><th>الحالة</th><th></th></tr>'+rows+'</table></div>';
 }
@@ -1410,7 +1450,7 @@ async function confirmPay(id){
  pend=pend.filter(x=>x.id!==id);orders.unshift(o);orders.sort((a,b)=>(b.id||0)-(a.id||0));
  if(o.coupon){try{const x=await fbInit();await x.F.updateDoc(x.F.doc(x.db,'coupons',o.coupon),{used:x.F.increment(1)})}catch(e){}}
  logAct('order','تأكيد دفع طلب #'+o.no+' ← اتسجل في الطلبات المدفوعة يدوي');
- toast('تم تأكيد الدفع ✓ الطلب اتسجل وانتقل لقسم مدفوعة يدوي');tab(curOrdTab);
+ toast('تم تأكيد الدفع ✓ الطلب اتسجل وانتقل لقسم '+(payKind(o)==='paid'?'مدفوعة':'مدفوعة يدوي'));tab(curOrdTab);
 }
 function rejectHold(id){
  const o=pend.find(x=>x.id===id);if(!o)return;
@@ -1457,7 +1497,7 @@ async function vfConfirm(doc){
  try{j=await workerCall('/confirm',doc)}catch(e){vfMsg('تعذر الاتصال، جربي تاني بعد دقيقة');return}
  let paid=false;
  try{const i=doc.indexOf('_');const o=await fbGet(doc.slice(0,i),doc.slice(i+1));paid=!!(o&&o.payOk)}catch(e){}
- if(paid){vfMsg('تم تأكيد الدفع ✅ شكراً ليكي!');const b=$('okVfBtn');if(b)b.style.display='none'}
+ if(paid){vfMsg('تم تأكيد الدفع ✅ شكراً ليكي!');okHold({hold:false},true);const b=$('okVfBtn');if(b)b.style.display='none'}
  else vfMsg('لسه الدفع ماتأكدش. لو وافقتي من موبايلك استني لحد 10 دقايق وجربي تاني، أو من «تتبع طلبك».'+(j&&j.ok===false&&j.error?' ('+j.error+')':''));
  if($('trOv').classList.contains('show'))doTrack();
 }
@@ -1493,7 +1533,7 @@ async function doTrack(){
  if(fbReady()&&n&&p){try{const r=await fbGet(n,p);if(r)o=r}catch(e){}}
  if(!o){$('tres').innerHTML='';$('terr').textContent='مفيش طلب بالبيانات دي، راجعي رقم الموبايل ورقم الطلب';return}
  $('terr').textContent='';
- if(o.hold){_trO=o;$('tres').innerHTML=holdTrack(o);return}
+ if(isHeld(o)){_trO=o;$('tres').innerHTML=holdTrack(o);return}
  const cur=STEPS.findIndex(s=>s[0]===o.status);
  let h=`<div style="margin-top:14px;font-weight:700">طلب #${esc(o.no)} — ${money(o.total)} ج.م</div>`;
  if(o.status==='ملغي')h+='<div class="err" style="font-size:16px;margin-top:10px">'+(o.payRej?'❌ تم رفض الطلب لأن المبلغ لم يصل':'تم إلغاء هذا الطلب')+'</div>';
@@ -1660,7 +1700,7 @@ async function loadAdminOrders(){
   try{
    const x=await fbInit();
    const s=await x.F.getDocs(x.F.collection(x.db,'orders'));
-   {const all=s.docs.map(d=>d.data()).sort((a,b)=>(b.id||0)-(a.id||0));pend=all.filter(o=>o.hold);orders=all.filter(o=>!o.hold)}
+   {const all=s.docs.map(d=>d.data()).sort((a,b)=>(b.id||0)-(a.id||0));pend=all.filter(isHeld);orders=all.filter(o=>!isHeld(o))}
    if(!isStaff()){
     const cs=await x.F.getDocs(x.F.collection(x.db,'coupons'));
     coupons=cs.docs.map(d=>d.data());
@@ -1732,7 +1772,7 @@ function payCell(o){
  if(o.vf.auto)return `${({vodafone:'فودافون كاش',orange:'أورنج كاش',etisalat:'إتصالات كاش'}[o.vf.net]||'محفظة')} (تلقائي)<br><small>المحفظة: ${esc(o.vf.wallet)}${o.vfRef?'<br>مرجع: '+esc(o.vfRef):''}</small><br>`+(o.payOk?'<span class="pill ok">تم الدفع ✅</span>':`<span class="pill wait">${esc(o.vfStatus||'لم يبدأ')}</span>`)+rb+rej;
  return `فودافون كاش<br><small>من: ${esc(o.vf.sender)}<br>عملية: ${esc(o.vf.tx)}</small><br><button class="btn sm dark" onclick="viewImg(${o.id})">عرض الصورة</button><br>`+(o.payOk?`<span class="pill ok">تم التأكيد</span> <button class="btn sm" onclick="togglePay(${o.id})">إلغاء</button>`:`<span class="pill wait">بانتظار المراجعة</span> <button class="btn sm" onclick="togglePay(${o.id})">تأكيد</button>`)+rb+rej;
 }
-function viewImg(id){const o=orders.find(x=>x.id===id);if(o&&o.vf){$('bigImg').src=o.vf.img;$('imgOv').classList.add('show')}}
+function viewImg(id){const o=orders.find(x=>x.id===id)||pend.find(x=>x.id===id);const s=o&&(o.trImg||(o.vf&&(o.vf.img||o.vf.url)));if(s){$('bigImg').src=s;$('imgOv').classList.add('show')}}
 function ordersTab(kind){const base=kind?orders.filter(o=>payKind(o)===kind):orders;
  const d=base.filter(o=>o.status==='تم التسليم').length,c=base.filter(o=>o.status==='ملغي').length;
  const q=ordQ.trim();
@@ -2104,7 +2144,7 @@ function reqCancel(){
 async function watchOrder(){
  const w=load('watch',null);if(!w||!cloudOK)return;
  try{
-  const o=await fbGet(w.no,w.phone);if(!o)return;const k=o.payRej?'rej':(o.hold?(o.trDue&&o.trDue<Date.now()?'rej':'hold'):o.status),prev=w.st;if(k===w.st)return;
+  const o=await fbGet(w.no,w.phone);if(!o)return;const k=o.payRej?'rej':(isHeld(o)?(o.trDue&&o.trDue<Date.now()?'rej':'hold'):o.status),prev=w.st;if(k===w.st)return;
   w.st=k;save('watch',w);
   const m='طلبك #'+w.no+': '+(k==='rej'?'تم رفضه — لم يصل المبلغ':prev==='hold'?'تم تأكيد الدفع وتسجيل طلبك ✓':o.status);toast('📦 '+m);
   if(load('notif',false)&&'Notification' in window&&Notification.permission==='granted'){try{new Notification('Jasmine Style',{body:m})}catch(e){}}
