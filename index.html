@@ -554,6 +554,19 @@ table.sg th{background:#fff0f5}
    </div>
    <div class="trnote">1) اضغطي «تأكيد الطلب» الأول.<br>2) بعدها حوّلي المبلغ على الرقم ده وارفعي صورة التحويل (الزرار بيظهر بعد التأكيد).<br>3) الطلب بيتسجل بعد ما نتأكد إن المبلغ وصل، ولو ماوصلش خلال <b id="trHrs">24</b> ساعة هيتم رفض الطلب.</div>
   </div>
+  <div class="vfbox" id="depbox">
+   <div class="trcard">
+    <div class="trh"><span id="depT">الدفع عند الاستلام يتطلب عربون</span></div>
+    <div class="trrow"><span>العربون المطلوب تحويله الآن</span><b id="depAmt"></b></div>
+    <div class="trrow"><span>الباقي عند الاستلام</span><b id="depRest"></b></div>
+    <div style="margin:6px 0;font-size:13px;color:var(--muted)">حوّلي العربون على أي رقم من دول:</div>
+    <div id="depNums"></div>
+    <label for="depSender">الرقم اللي حوّلتي منه</label><input id="depSender" type="tel" inputmode="tel" dir="ltr">
+    <label for="depTx">رقم العملية</label><input id="depTx" inputmode="numeric" dir="ltr">
+    <label for="depFile">صورة التحويل (سكرين شوت)</label><input id="depFile" type="file" accept="image/*">
+    <div id="depPrev" style="margin-top:6px"></div>
+   </div>
+  </div>
   <div class="sum" id="coSum"></div>
   <div class="err" id="cerr"></div>
   <div class="row" style="margin-top:6px"><button class="btn" id="coBtn" onclick="placeOrder()">تأكيد الطلب</button><button class="btn dark" onclick="$('coOv').classList.remove('show')">إلغاء</button></div>
@@ -1131,6 +1144,15 @@ async function applyCoupon(){
  M.style.color='#1a7a43';M.textContent='تم تطبيق الكود ✓ خصم '+money(calcDisc(sub,curCoupon))+' ج.م';
  updSum();
 }
+const codDep=()=>{const d=+settings.codDep;return d>0?Math.round(d):0};
+function depAmt(){const d=codDep();if(!d)return 0;return Math.min(d,Math.max(0,totals().total))}
+function depBoxUpd(){
+ const v=document.querySelector('input[name=pm]:checked').value,a=v==='cod'?depAmt():0,b=$('depbox');
+ if(!b)return;b.style.display=a>0?'block':'none';if(a<=0)return;
+ $('depAmt').textContent=money(a)+' ج.م';$('depRest').textContent=money(Math.max(0,totals().total-a))+' ج.م';
+ const L=[['فودافون كاش',settings.vf],['أورنج كاش',settings.orangeNum],['إتصالات كاش',settings.etisalatNum],['إنستا باي',settings.instapayNum]].filter(x=>String(x[1]||'').trim());
+ $('depNums').innerHTML=L.length?L.map(x=>'<div class="trrow"><span>'+x[0]+'</span><b dir="ltr">'+esc(String(x[1]).trim())+'</b></div>').join(''):'<div style="color:var(--red)">(لم يحدد المتجر رقم تحويل بعد)</div>';
+}
 function totals(){
  const sub=cartSub(),disc=calcDisc(sub,curCoupon),g=$('cg').value;
  const ship=shipCost(g,$('car').value,sub-disc);
@@ -1146,14 +1168,14 @@ function govLabels(){
   o.textContent=o.value+' — '+(c===0?'شحن مجاني':money(c)+' ج.م');
  });
 }
-function updSum(){trAmtUpd(totals());
+function updSum(){trAmtUpd(totals());depBoxUpd();
  govLabels();
  const t=totals();
- $('coSum').innerHTML=`<div><span>المنتجات</span><span>${money(t.sub)} ج.م</span></div>${t.disc?`<div style="color:#1a7a43"><span>الخصم (${esc(curCoupon.code)})</span><span>- ${money(t.disc)} ج.م</span></div>`:''}<div><span>الشحن</span><span>${t.ship==null?'اختاري المحافظة':(t.ship===0?'مجاني 🎉':money(t.ship)+' ج.م')}</span></div>${$('cg').value?`<div><span>مدة التوصيل المتوقعة</span><span>${etaOf($('cg').value)}</span></div>`:''}<div class="tot"><span>الإجمالي</span><span>${money(t.total)} ج.م</span></div>`;
+ $('coSum').innerHTML=`<div><span>المنتجات</span><span>${money(t.sub)} ج.م</span></div>${t.disc?`<div style="color:#1a7a43"><span>الخصم (${esc(curCoupon.code)})</span><span>- ${money(t.disc)} ج.م</span></div>`:''}<div><span>الشحن</span><span>${t.ship==null?'اختاري المحافظة':(t.ship===0?'مجاني 🎉':money(t.ship)+' ج.م')}</span></div>${$('cg').value?`<div><span>مدة التوصيل المتوقعة</span><span>${etaOf($('cg').value)}</span></div>`:''}<div class="tot"><span>الإجمالي</span><span>${money(t.total)} ج.م</span></div>${(document.querySelector('input[name=pm]:checked').value==='cod'&&depAmt()>0)?`<div><span>عربون يتحوّل الآن</span><span>${money(depAmt())} ج.م</span></div><div><span>الباقي عند الاستلام</span><span>${money(Math.max(0,t.total-depAmt()))} ج.م</span></div>`:''}`;
 }
 
 /* ============ إتمام الطلب ============ */
-let rcpt='';
+let rcpt='',depRc='';
 let coLoc=null;
 const LOCHINT='بيساعد المندوب يوصلك أسرع',LOCBTN='📍 حددي موقعي تلقائي (اختياري)';
 function locReset(){coLoc=null;const m=$('locMsg'),b=$('locBtn');if(m){m.textContent=LOCHINT;m.style.color='var(--muted)'}if(b){b.disabled=false;b.textContent=LOCBTN}}
@@ -1175,7 +1197,7 @@ const orderLoc=o=>{if(o.loc&&o.loc.lat!=null)return o.loc;const m=String(o.addr|
 function checkout(){
  closeCart();$('cerr').textContent='';curCoupon=null;$('cc').value='';$('cmsg').textContent='';
  $('cg').innerHTML='<option value="">اختاري المحافظة...</option>'+GOVS.map(g=>`<option value="${g}">${g}</option>`).join('');
- document.querySelector('input[name=pm][value=cod]').checked=true;rcpt='';$('vr').value='';$('vprev').innerHTML='';$('trSender').value='';$('trTx').value='';
+ document.querySelector('input[name=pm][value=cod]').checked=true;rcpt='';$('vr').value='';$('vprev').innerHTML='';$('trSender').value='';$('trTx').value='';$('depSender').value='';$('depTx').value='';depRc='';$('depPrev').innerHTML='';
  $('vfNum').textContent=settings.vf||'(لم يحدده المتجر بعد)';
  {const ad=load('addr',null);if(ad){$('cn').value=ad.n||'';$('cp').value=ad.p||'';$('cg').value=ad.g||'';$('car').value=ad.ar||'';$('ca').value=ad.a||''}}
  fillAddrs();locReset();
@@ -1187,7 +1209,7 @@ function pmChg(){
  $('vfbox').style.display=(v==='vf'||isW)?'block':'none';
  $('vfAuto').style.display=isW?'block':'none';$('vfManual').style.display=v==='vf'?'block':'none';
  $('pm2').style.display=A?'none':'';$('pmV').style.display=A?'':'none';['pmO','pmE'].forEach(i=>$(i).style.display='none');Object.keys(TRANSFER).forEach(k=>$(TRANSFER[k].lbl).style.display='');$('trbox').style.display=TRANSFER[v]?'block':'none';if(TRANSFER[v])trFill(v);
- vfShow();
+ vfShow();depBoxUpd();
  [['pm1','cod'],['pm2','vf'],['pmV','vodafone'],['pmO','orange'],['pmE','etisalat'],['pmTO','orange_t'],['pmTE','etisalat_t'],['pmTI','instapay']].forEach(x=>$(x[0]).classList.toggle('on',v===x[1]));
 }
 function compress(f,max,q,cb,onErr){
@@ -1211,6 +1233,19 @@ $('vr').addEventListener('change',e=>{
  compress(f,900,.7,d=>{rcpt=d;$('vprev').innerHTML=`<img src="${d}" style="width:90px;border-radius:8px"> <small style="color:#1a7a43">تم رفع الصورة ✓</small>`;inp.value=''},
   ()=>{$('vprev').innerHTML='<small style="color:var(--red)">الصورة دي مش مدعومة. خدي لقطة شاشة (Screenshot) للتحويل وارفعيها، أو غيّري صيغة الكاميرا إلى JPG.</small>';inp.value='';toast('تعذر قراءة الصورة')});
 });
+$('depFile').addEventListener('change',e=>{
+ const inp=e.target,f=inp.files[0];if(!f)return;
+ depRc='';$('depPrev').innerHTML='<small>جاري تجهيز الصورة...</small>';
+ compress(f,900,.7,d=>{depRc=d;$('depPrev').innerHTML=`<img src="${d}" style="width:90px;border-radius:8px"> <small style="color:#1a7a43">تم رفع الصورة ✓</small>`;inp.value=''},
+  ()=>{$('depPrev').innerHTML='<small style="color:var(--red)">الصورة دي مش مدعومة. خدي لقطة شاشة (Screenshot) للتحويل وارفعيها.</small>';inp.value='';toast('تعذر قراءة الصورة')});
+});
+async function uploadDep(o){
+ const x=await fbInit();
+ const S=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js');
+ const r=S.ref(S.getStorage(x.db.app),'receipts/'+oid(o.no,o.phone)+'-dep.jpg');
+ await S.uploadString(r,o.dep.img,'data_url');
+ return await S.getDownloadURL(r);
+}
 function waLink(o){
  const L=['🛍️ طلب جديد من Jasmine Style','رقم الطلب: '+o.no,'الاسم: '+o.name,'الموبايل: '+o.phone,'المحافظة: '+o.gov+(o.area?' - '+o.area:''),'العنوان: '+o.addr,...(o.loc?['الموقع: '+mapUrl(o.loc)]:[]),'','المنتجات:'];
  o.items.forEach(i=>L.push('- '+i.name+(i.color||i.size?' ('+[i.color,i.size].filter(Boolean).join('، ')+')':'')+' × '+i.q+' = '+(i.price*i.q)+' ج.م'));
@@ -1220,7 +1255,7 @@ function waLink(o){
  if(o.pay==='vf'&&o.vf&&o.vf.auto)L.push('الدفع: '+({vodafone:'فودافون كاش',orange:'أورنج كاش',etisalat:'إتصالات كاش'}[o.vf.net]||'محفظة')+' (تلقائي)','المحفظة: '+o.vf.wallet);
  else if(o.pay==='vf'&&o.vf)L.push('الدفع: فودافون كاش','محوّل من: '+o.vf.sender,'رقم العملية: '+o.vf.tx,o.vf.url?'صورة التحويل: '+o.vf.url:'(هبعت صورة التحويل في رسالة بعد دي)');
  else if(o.pay==='tr'&&o.tr)L.push('الدفع: '+o.tr.name+' (تحويل)','المحوَّل عليه: '+o.tr.to,'محوّل من: '+o.tr.sender,...(o.tr.tx?['رقم العملية: '+o.tr.tx]:[]),'(هبعت صورة التحويل في الرسالة الجاية)');
- else L.push('الدفع: عند الاستلام');
+ else{L.push('الدفع: عند الاستلام');if(o.dep)L.push('عربون محوّل: '+o.dep.amt+' ج.م','محوّل من: '+o.dep.sender,'رقم العملية: '+o.dep.tx,'الباقي عند الاستلام: '+Math.max(0,o.total-o.dep.amt)+' ج.م',o.dep.url?'صورة التحويل: '+o.dep.url:'(هبعت صورة التحويل في رسالة بعد دي)')}
  return 'https://wa.me/'+waNum()+'?text='+encodeURIComponent(L.join('\n'));
 }
 async function uploadReceipt(o){
@@ -1278,11 +1313,19 @@ async function placeOrder(){
   if(!okS){fail(T.wallet?'اكتبي رقم المحفظة اللي هتحوّلي منها (مثال: 01012345678)':'اكتبي رقم موبايلك المسجل على إنستا باي أو عنوانك (مثال: name@instapay)');return}
   tr={method:pm,name:T.name,to,sender:s,tx:$('trTx').value.trim()};
  }
+ let dep=null;
+ if(pay==='cod'&&depAmt()>0){
+  const ds=$('depSender').value.trim(),dt=$('depTx').value.trim(),dn=ds.replace(/\D/g,'');
+  if(!/^(20)?0?1[0125]\d{8}$/.test(dn)&&!/^[^\s@]+@[^\s@]+$/.test(ds)){fail('الدفع عند الاستلام يتطلب عربون: اكتبي الرقم اللي حوّلتي منه');return}
+  if(!dt){fail('الدفع عند الاستلام يتطلب عربون: اكتبي رقم العملية بعد التحويل');return}
+  if(!depRc){fail('ارفعي صورة تحويل العربون (سكرين شوت)');return}
+  dep={amt:depAmt(),sender:ds,tx:dt,img:depRc};
+ }
  const bad=cartLines().find(l=>outOf(l.p)||(stockFor(l.p,l.i.size)!=null&&l.i.q>stockFor(l.p,l.i.size)));
  if(bad){fail('للأسف "'+bad.p.name+'" الكمية المتاحة منه غير كافية');return}
  if(!window._cfOk){
   const t0=totals();$('cfMsg').style.whiteSpace='pre-line';
-  ask('تأكيد الطلب؟\n'+n+' — '+p+'\n'+g+' - '+ar+'\n'+cartLines().map(l=>l.p.name+' ×'+l.i.q).join('، ')+'\nالشحن: '+money(t0.ship)+' ج.م\nالإجمالي: '+money(t0.total)+' ج.م'+(tr?'\nالدفع: '+tr.name+' (تحويل بعد التأكيد)':''),()=>{window._cfOk=true;placeOrder()});
+  ask('تأكيد الطلب؟\n'+n+' — '+p+'\n'+g+' - '+ar+'\n'+cartLines().map(l=>l.p.name+' ×'+l.i.q).join('، ')+'\nالشحن: '+money(t0.ship)+' ج.م\nالإجمالي: '+money(t0.total)+' ج.م'+(tr?'\nالدفع: '+tr.name+' (تحويل بعد التأكيد)':'')+(dep?'\nعربون محوّل: '+money(dep.amt)+' ج.م — الباقي عند الاستلام: '+money(Math.max(0,t0.total-dep.amt))+' ج.م':''),()=>{window._cfOk=true;placeOrder()});
   return;
  }
  window._cfOk=false;
@@ -1291,11 +1334,16 @@ async function placeOrder(){
   const items=cartLines().map(l=>({pid:l.p.id,name:l.p.name,price:l.p.price,q:l.i.q,color:l.i.color||'',size:l.i.size||''}));
   const t=totals();
   let no;do{no=String(Math.floor(100000+Math.random()*900000))}while(orders.some(x=>String(x.no)===no));
-  const o={id:Date.now(),no,date:new Date().toLocaleString('ar-EG'),name:n,phone:p,gov:g,area:ar,addr:a,items,sub:t.sub,disc:t.disc,coupon:curCoupon?curCoupon.code:'',ship:t.ship||0,total:t.total,status:'جديد',pay,vf,tr,hold:pay!=='cod',trDue:pay!=='cod'?Date.now()+trHours()*36e5:0,payOk:false,stockDone:false,loc:coLoc||null};
+  const o={id:Date.now(),no,date:new Date().toLocaleString('ar-EG'),name:n,phone:p,gov:g,area:ar,addr:a,items,sub:t.sub,disc:t.disc,coupon:curCoupon?curCoupon.code:'',ship:t.ship||0,total:t.total,status:'جديد',pay,vf,tr,dep,hold:pay!=='cod',trDue:pay!=='cod'?Date.now()+trHours()*36e5:0,payOk:false,stockDone:false,loc:coLoc||null};
   let saved=false;
   if(vf&&!vf.auto&&fbReady()){
    btn.textContent='جاري رفع صورة التحويل...';
    try{vf.url=await withTimeout(uploadReceipt(o),20000)}catch(e){console.warn('receipt upload',e)}
+   btn.textContent='جاري إرسال الطلب...';
+  }
+  if(dep&&fbReady()){
+   btn.textContent='جاري رفع صورة التحويل...';
+   try{dep.url=await withTimeout(uploadDep(o),20000);delete dep.img}catch(e){console.warn('dep upload',e)}
    btn.textContent='جاري إرسال الطلب...';
   }
   if(fbReady()){
@@ -1305,13 +1353,13 @@ async function placeOrder(){
   orders.unshift(o);save('orders',orders);save('last',{no,phone:p});save('addr',{n,p,g,ar,a});save('watch',{no,phone:p,st:pay==='cod'?'جديد':'hold'});
   {const L=load('addrs',[]).filter(x=>!(x.g===g&&x.ar===ar&&x.a===a&&x.p===p));L.unshift({n,p,g,ar,a});save('addrs',L.slice(0,5))}cart=[];save('cart',cart);updCart();
   $('coOv').classList.remove('show');
-  ['cn','cp','ca','car','vs','vt','cc','trSender','trTx'].forEach(i=>$(i).value='');$('cg').value='';rcpt='';curCoupon=null;locReset();
+  ['cn','cp','ca','car','vs','vt','cc','trSender','trTx','depSender','depTx'].forEach(i=>$(i).value='');$('cg').value='';rcpt='';depRc='';$('depPrev').innerHTML='';curCoupon=null;locReset();
   $('okNo').textContent='#ORD-'+no;$('okWa').href=waLink(o);fillOk(o);fillTr(o);okHold(o,saved);
   lastRc=vf?vf.img:'';lastNo=no;
   {const A=!!(vf&&vf.auto);$('okVfBox').style.display=A?'block':'none';$('okVfBtn').style.display='none';$('okVfMsg').textContent='';window._vfDoc=oid(no,p);
    if(A){if(saved)vfStart(window._vfDoc,vf.wallet,o.total,vf.net,vf.method);else vfMsg('الطلب ماتسجلش على السيرفر فالدفع التلقائي مش هيشتغل. ابعتي الطلب على واتساب.')}}
   $('okShare').style.display=vf&&!vf.auto&&!vf.url&&navigator.share?'block':'none';$('okShareNote').style.display=vf&&!vf.auto&&!vf.url?'block':'none';
-  $('okPay').textContent=(pay==='tr'?'الدفع: '+tr.name+' — بانتظار التحويل وتأكيده':pay==='vf'?(vf.auto?'الدفع: محفظة إلكترونية — سحب مباشر من محفظتك':'الدفع: فودافون كاش — هنراجع التحويل ونأكد لك'):'الدفع: عند الاستلام')+(saved?'':' — الطلب اتحفظ على جهازك، لازم تبعتيه على واتساب عشان يوصلنا');
+  $('okPay').textContent=(pay==='tr'?'الدفع: '+tr.name+' — بانتظار التحويل وتأكيده':pay==='vf'?(vf.auto?'الدفع: محفظة إلكترونية — سحب مباشر من محفظتك':'الدفع: فودافون كاش — هنراجع التحويل ونأكد لك'):'الدفع: عند الاستلام'+(dep?' — عربون '+money(dep.amt)+' ج.م تم تحويله، والباقي '+money(Math.max(0,o.total-dep.amt))+' ج.م عند الاستلام':''))+(saved?'':' — الطلب اتحفظ على جهازك، لازم تبعتيه على واتساب عشان يوصلنا');
   $('okOv').classList.add('show');
  }catch(e){
   console.error(e);fail('حصل خطأ أثناء إرسال الطلب، جربي تاني');
@@ -1328,7 +1376,7 @@ const TRANSFER={
 };
 const trNum=k=>String(settings[TRANSFER[k].key]||'').trim();
 const trHours=()=>{const h=+settings.trHours;return h>0?h:24};
-const payName=o=>o.pay==='tr'&&o.tr?o.tr.name+' (تحويل)':o.pay==='vf'?'فودافون كاش':'عند الاستلام';
+const payName=o=>o.pay==='tr'&&o.tr?o.tr.name+' (تحويل)':o.pay==='vf'?'فودافون كاش':'عند الاستلام'+(o.dep?' (عربون '+o.dep.amt+' ج.م)':'');
 function copyTxt(t){const f=()=>{try{prompt('انسخي:',t)}catch(e){}};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>toast('تم النسخ ✓')).catch(f);else f()}
 function trAmtUpd(t){const k=document.querySelector('input[name=pm]:checked');if(k&&TRANSFER[k.value]){const e=$('trAmt');if(e)e.textContent=money(t.total)+' ج.م'}}
 function trFill(k){
@@ -1766,13 +1814,13 @@ function dash(){
 }
 function payCell(o){
  if(o.pay==='tr'&&o.tr)return trCell(o);
- if(o.pay!=='vf'||!o.vf)return 'عند الاستلام';
+ if(o.pay!=='vf'||!o.vf)return 'عند الاستلام'+(o.dep?'<br><small>عربون: '+money(o.dep.amt)+' ج.م<br>من: '+esc(o.dep.sender)+'<br>عملية: '+esc(o.dep.tx)+'<br>الباقي: '+money(Math.max(0,o.total-o.dep.amt))+' ج.م</small><br><button class="btn sm dark" onclick="viewImg('+o.id+')">🖼️ صورة العربون</button>':'');
  const rej=o.payRej?'<br><span class="pill rej">❌ مرفوض — لم يصل المبلغ</span>':'';
  const rb=(!o.payOk&&!o.payRej)?` <button class="btn sm red" onclick="rejectPay(${o.id})">❌ لم يصل</button>`:'';
  if(o.vf.auto)return `${({vodafone:'فودافون كاش',orange:'أورنج كاش',etisalat:'إتصالات كاش'}[o.vf.net]||'محفظة')} (تلقائي)<br><small>المحفظة: ${esc(o.vf.wallet)}${o.vfRef?'<br>مرجع: '+esc(o.vfRef):''}</small><br>`+(o.payOk?'<span class="pill ok">تم الدفع ✅</span>':`<span class="pill wait">${esc(o.vfStatus||'لم يبدأ')}</span>`)+rb+rej;
  return `فودافون كاش<br><small>من: ${esc(o.vf.sender)}<br>عملية: ${esc(o.vf.tx)}</small><br><button class="btn sm dark" onclick="viewImg(${o.id})">عرض الصورة</button><br>`+(o.payOk?`<span class="pill ok">تم التأكيد</span> <button class="btn sm" onclick="togglePay(${o.id})">إلغاء</button>`:`<span class="pill wait">بانتظار المراجعة</span> <button class="btn sm" onclick="togglePay(${o.id})">تأكيد</button>`)+rb+rej;
 }
-function viewImg(id){const o=orders.find(x=>x.id===id)||pend.find(x=>x.id===id);const s=o&&(o.trImg||(o.vf&&(o.vf.img||o.vf.url)));if(s){$('bigImg').src=s;$('imgOv').classList.add('show')}}
+function viewImg(id){const o=orders.find(x=>x.id===id)||pend.find(x=>x.id===id);const s=o&&(o.trImg||(o.vf&&(o.vf.img||o.vf.url))||(o.dep&&(o.dep.url||o.dep.img)));if(s){$('bigImg').src=s;$('imgOv').classList.add('show')}}
 function ordersTab(kind){const base=kind?orders.filter(o=>payKind(o)===kind):orders;
  const d=base.filter(o=>o.status==='تم التسليم').length,c=base.filter(o=>o.status==='ملغي').length;
  const q=ordQ.trim();
@@ -1945,6 +1993,7 @@ function setTab(){
  <label>رقم أورنج كاش</label><input id="sorg" dir="ltr" value="${esc(settings.orangeNum||'')}" inputmode="tel" placeholder="012xxxxxxxx">
  <label>رقم إتصالات كاش</label><input id="setl" dir="ltr" value="${esc(settings.etisalatNum||'')}" inputmode="tel" placeholder="011xxxxxxxx">
  <label>رقم أو عنوان إنستا باي</label><input id="sinp" dir="ltr" value="${esc(settings.instapayNum||'')}" placeholder="01xxxxxxxxx أو name@instapay">
+ <label>عربون الدفع عند الاستلام بالجنيه (0 أو فاضي = من غير عربون)</label><input id="scd" type="number" min="0" inputmode="numeric" value="${codDep()}">
  <label>مهلة التحويل بالساعات (بعدها يتعلّم الطلب "انتهت المهلة" وتقدري ترفضيه)</label><input id="strh" type="number" min="1" value="${trHours()}">
  ${cloudAdmin()&&!isStaff()?`<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="svfa" style="width:auto" ${settings.vfAuto?'checked':''}>⚡ تفعيل الدفع التلقائي بفودافون كاش (شحناوي) — سيبيه مقفول لحد ما نخلص الاختبار</label>`:''}
  <label>رابط صفحة فيسبوك (سيبيه فاضي لإخفائه)</label><input id="sfb" value="${esc(settings.fb==null?DEF_FB:settings.fb)}" dir="ltr">
@@ -1994,7 +2043,7 @@ function setTab(){
  <div class="row" style="margin-top:10px"><button class="btn sm red" onclick="ask('مسح تعديلات الجهاز ده وتحميل النسخة المنشورة؟',resetLocal)">مسح تعديلات الجهاز</button></div></details>`;
 }
 function saveSet(){
- settings.wa=$('swa').value.trim();settings.vf=$('svf').value.trim();settings.orangeNum=$('sorg').value.trim();settings.etisalatNum=$('setl').value.trim();settings.instapayNum=$('sinp').value.trim();settings.trHours=Math.max(1,+$('strh').value||24);if($('svfa'))settings.vfAuto=$('svfa').checked;settings.fb=$('sfb').value.trim();
+ settings.wa=$('swa').value.trim();settings.vf=$('svf').value.trim();settings.orangeNum=$('sorg').value.trim();settings.etisalatNum=$('setl').value.trim();settings.instapayNum=$('sinp').value.trim();settings.trHours=Math.max(1,+$('strh').value||24);settings.codDep=Math.max(0,Math.round(+$('scd').value||0));if($('svfa'))settings.vfAuto=$('svfa').checked;settings.fb=$('sfb').value.trim();
  settings.ticker=$('stk').value.trim();settings.hero=$('sh').value.trim();
  settings.freeShipMin=+$('sfs').value||0;settings.lowStock=+$('sls').value;
  if($('snl'))settings.noLocal=$('snl').checked;
